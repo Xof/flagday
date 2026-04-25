@@ -6,7 +6,7 @@ Simple, opinionated feature flags for Django.
 [![Python versions](https://img.shields.io/pypi/pyversions/flagday.svg)](https://pypi.org/project/flagday/)
 [![Django versions](https://img.shields.io/badge/Django-4.2%20%7C%205.1%20%7C%205.2%20%7C%206.0-blue.svg)](https://pypi.org/project/flagday/)
 [![CI](https://github.com/Xof/flagday/actions/workflows/ci.yml/badge.svg)](https://github.com/Xof/flagday/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Xof/flagday/blob/main/LICENSE)
 
 ## Why flagday?
 
@@ -56,11 +56,11 @@ flag.api_rate_limit = "100"
 When the flag does not exist, the return value is governed by the
 `FLAGDAY_MISSING_FLAG_HANDLING` setting:
 
-| Mode | Returned value |
+| Mode | Behavior |
 |---|---|
-| `"return_false"` *(default)* | `False` |
-| `"return_empty"` | `""` |
-| `"return_none"` | `None` |
+| `"return_false"` *(default)* | returns `False` |
+| `"return_empty"` | returns `""` |
+| `"return_none"` | returns `None` |
 | `"exception"` | raises `FlagdayNoSuchFlagException` |
 
 Flag names beginning with `_`, and any name that collides with a method on the singleton (e.g. `set_from_json`), raise `AttributeError` *without* hitting the database — that's the "reserved names" rule.
@@ -148,7 +148,7 @@ flagday rejects two classes of flag names:
 1. **Underscore-prefixed names** (`_foo`, `__bar__`). These short-circuit at the attribute layer to avoid being confused with Python's internal protocol attributes (dunders, name-mangled attributes).
 2. **Names that match an actual method on the singleton.** Today the only such method is `set_from_json`, but the rule is general: if the name resolves on `type(flag)`, it cannot be used as a flag name.
 
-Both cases raise `AttributeError` (on assignment) or `FlagdayInvalidJSONException` (when supplied to `set_from_json`).
+Reserved names raise `AttributeError` when assigned via `flag.<name> = ...`. When supplied as a key to `set_from_json`, they raise `FlagdayInvalidJSONException` instead.
 
 ## Exceptions
 
@@ -189,4 +189,4 @@ mypy src tests          # type-check
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/Xof/flagday/blob/main/LICENSE).
