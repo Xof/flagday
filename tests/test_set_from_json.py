@@ -42,11 +42,17 @@ def test_bytearray_input_accepted() -> None:
     assert Flag.objects.get(name="a").value == "1"
 
 
-# Atomicity ------------------------------------------------------------
+# All-or-nothing semantics --------------------------------------------
 
-def test_late_failure_rolls_back_earlier_writes() -> None:
-    """If element N of a list is invalid, elements 0..N-1 must NOT have
-    been persisted. Validates the `transaction.atomic()` block."""
+def test_validation_failure_writes_nothing() -> None:
+    """If any element in the input is invalid, NO writes are persisted.
+
+    Note: the production code validates the entire input before entering
+    `transaction.atomic()`, so this test exercises the validate-first
+    invariant rather than the atomic block's rollback. The user-visible
+    guarantee — invalid input never leaves the DB half-written — holds
+    either way.
+    """
     starting_count = Flag.objects.count()
     with pytest.raises(FlagdayInvalidJSONException):
         flag.set_from_json('[{"a": "1"}, {"b": [1, 2, 3]}]')
