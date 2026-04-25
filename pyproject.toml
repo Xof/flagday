@@ -72,3 +72,8 @@ django_settings_module = "tests.settings"
 DJANGO_SETTINGS_MODULE = "tests.settings"
 addopts = "-ra"
 testpaths = ["tests"]
+# With a src/ layout the project root is not automatically on sys.path,
+# so pytest-django can't import "tests.settings" before conftest runs.
+# Adding "." here puts the project root on sys.path so the tests package
+# (and therefore tests.settings) is importable at startup.
+pythonpath = ["."]
