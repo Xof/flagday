@@ -4,6 +4,7 @@
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.test import override_settings
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from flagday import flag
 from flagday.exceptions import FlagdayNoSuchFlagException
@@ -51,7 +52,7 @@ def test_invalid_handling_mode_raises_improperly_configured() -> None:
 
 
 def test_underscore_name_short_circuits_without_db_query(
-    django_assert_num_queries,
+    django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
     """Underscore-prefixed names raise AttributeError immediately,
     without issuing a DB query. This is what protects internal Python
@@ -61,7 +62,7 @@ def test_underscore_name_short_circuits_without_db_query(
 
 
 def test_dunder_name_short_circuits_without_db_query(
-    django_assert_num_queries,
+    django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
     with django_assert_num_queries(0), pytest.raises(AttributeError):
         flag.__nonexistent_dunder__  # noqa: B018

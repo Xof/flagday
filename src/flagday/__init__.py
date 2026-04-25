@@ -20,6 +20,8 @@ Resolving ``Flag`` lazily means the model is touched only after Django
 has finished bootstrapping.
 """
 
+from typing import Any
+
 from flagday.api import flag
 from flagday.exceptions import (
     FlagdayException,
@@ -39,7 +41,7 @@ __all__ = [
 ]
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     if name == "Flag":
         from flagday.models import Flag
 

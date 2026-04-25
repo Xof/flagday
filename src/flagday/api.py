@@ -6,10 +6,12 @@ The class is stateless by design — every method does its own DB lookup
 before Django's app registry has finished initialising.
 """
 
+from typing import Any
+
 _VALID_MISSING_MODES = ("return_false", "return_empty", "return_none", "exception")
 
 
-def _convert_for_storage(value):
+def _convert_for_storage(value: object) -> str | None:
     """Apply the spec's Python-to-storage type conversion.
 
     Identity comparisons against True / False are intentional: the spec
@@ -32,7 +34,7 @@ class _FlagAccess:
         # of this class (i.e. a method like set_from_json).
         return name.startswith("_") or hasattr(type(self), name)
 
-    def __getattr__(self, name: str):
+    def __getattr__(self, name: str) -> Any:
         if name.startswith("_"):
             # Short-circuit: don't go to the DB for dunder/private lookups.
             raise AttributeError(name)
@@ -60,7 +62,7 @@ class _FlagAccess:
                 f"expected one of {_VALID_MISSING_MODES}"
             ) from None
 
-    def __setattr__(self, name: str, value) -> None:
+    def __setattr__(self, name: str, value: object) -> None:
         if self._is_reserved(name):
             raise AttributeError(f"{name!r} is reserved and cannot be used as a flag name")
 
@@ -69,7 +71,7 @@ class _FlagAccess:
         converted = _convert_for_storage(value)
         Flag.objects.update_or_create(name=name, defaults={"value": converted})
 
-    def set_from_json(self, blob) -> None:
+    def set_from_json(self, blob: str | bytes | bytearray) -> None:
         import json
 
         from django.db import transaction

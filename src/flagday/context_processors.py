@@ -1,9 +1,13 @@
 """Template context processors for flagday."""
 
+from typing import Any
+
+from django.http import HttpRequest
+
 from flagday.api import flag as _flag
 
 
-def flag(request):
+def flag(request: HttpRequest) -> dict[str, Any]:
     """Inject the flagday singleton into the template context as ``flag``.
 
     Add to your project's TEMPLATES setting::
