@@ -1,0 +1,104 @@
+"""Tests for `flag.set_from_json(...)` covering happy paths,
+atomicity, and every error branch."""
+
+import pytest
+
+from flagday import flag
+from flagday.exceptions import FlagdayInvalidJSONException
+from flagday.models import Flag
+
+
+# Happy paths ----------------------------------------------------------
+
+def test_single_object() -> None:
+    flag.set_from_json('{"a": "1", "b": true}')
+    assert Flag.objects.get(name="a").value == "1"
+    assert Flag.objects.get(name="b").value == "True"
+
+
+def test_list_of_objects() -> None:
+    flag.set_from_json('[{"a": "1"}, {"b": "2"}]')
+    assert Flag.objects.get(name="a").value == "1"
+    assert Flag.objects.get(name="b").value == "2"
+
+
+def test_mixed_scalar_value_types() -> None:
+    flag.set_from_json('{"s": "hi", "i": 7, "f": 1.5, "t": true, "x": false, "n": null}')
+    assert Flag.objects.get(name="s").value == "hi"
+    assert Flag.objects.get(name="i").value == "7"
+    assert Flag.objects.get(name="f").value == "1.5"
+    assert Flag.objects.get(name="t").value == "True"
+    assert Flag.objects.get(name="x").value == ""
+    assert Flag.objects.get(name="n").value is None
+
+
+def test_bytes_input_accepted() -> None:
+    flag.set_from_json(b'{"a": "1"}')
+    assert Flag.objects.get(name="a").value == "1"
+
+
+def test_bytearray_input_accepted() -> None:
+    flag.set_from_json(bytearray(b'{"a": "1"}'))
+    assert Flag.objects.get(name="a").value == "1"
+
+
+# Atomicity ------------------------------------------------------------
+
+def test_late_failure_rolls_back_earlier_writes() -> None:
+    """If element N of a list is invalid, elements 0..N-1 must NOT have
+    been persisted. Validates the `transaction.atomic()` block."""
+    starting_count = Flag.objects.count()
+    with pytest.raises(FlagdayInvalidJSONException):
+        flag.set_from_json('[{"a": "1"}, {"b": [1, 2, 3]}]')
+    assert Flag.objects.count() == starting_count
+
+
+# Error paths ----------------------------------------------------------
+
+def test_non_str_or_bytes_input_raises() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json({"already": "a dict"})  # type: ignore[arg-type]
+    assert "JSON" in str(exc_info.value)
+
+
+def test_malformed_json_raises() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json('{"a": ')
+    assert "malformed" in str(exc_info.value).lower()
+
+
+def test_top_level_scalar_raises() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json('"just a string"')
+    assert "object" in str(exc_info.value).lower()
+
+
+def test_list_with_non_object_element_raises() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json('[{"a": "1"}, "not an object"]')
+    assert "index 1" in str(exc_info.value)
+
+
+def test_reserved_key_raises() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json('{"_private": "x"}')
+    assert "_private" in str(exc_info.value)
+    assert "reserved" in str(exc_info.value)
+
+
+def test_method_name_key_is_reserved() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json('{"set_from_json": "x"}')
+    assert "set_from_json" in str(exc_info.value)
+
+
+def test_non_scalar_value_raises() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json('{"a": [1, 2, 3]}')
+    assert "scalar" in str(exc_info.value).lower()
+
+
+def test_nested_object_value_raises() -> None:
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json('{"a": {"nested": "object"}}')
+    assert "scalar" in str(exc_info.value).lower()
