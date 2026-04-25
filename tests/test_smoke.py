@@ -1,5 +1,7 @@
 """Smoke tests: the package imports cleanly and basic objects resolve."""
 
+import pytest
+
 import flagday
 
 
@@ -22,7 +24,5 @@ def test_flag_model_resolves_via_pep_562() -> None:
 
 def test_flagday_has_no_attribute_for_unknown_name() -> None:
     """The PEP 562 __getattr__ should raise AttributeError for unknown names."""
-    import pytest as _pytest
-
-    with _pytest.raises(AttributeError):
+    with pytest.raises(AttributeError):
         flagday.NotARealAttribute  # noqa: B018
