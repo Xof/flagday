@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "flagday"
+dynamic = ["version"]
+description = "Simple, opinionated feature flags for Django."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Christophe Pettus", email = "xof@thebuild.com" }]
+keywords = ["django", "feature-flags", "flags", "feature-toggle"]
+dependencies = ["Django>=4.2"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.1",
+    "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage  = "https://github.com/Xof/flagday"
+Source    = "https://github.com/Xof/flagday"
+Issues    = "https://github.com/Xof/flagday/issues"
+Changelog = "https://github.com/Xof/flagday/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-django>=4.9"]
+dev  = ["flagday[test]", "ruff>=0.6", "mypy>=1.11", "django-stubs[compatible-mypy]>=5.1"]
+
+[tool.hatch.version]
+path = "src/flagday/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/flagday"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/flagday", "tests", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "tests.settings"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+addopts = "-ra"
+testpaths = ["tests"]
