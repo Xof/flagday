@@ -67,5 +67,5 @@ def test_underscore_prefix_name_is_reserved() -> None:
 def test_method_name_is_reserved() -> None:
     """`set_from_json` is a real method on the singleton, so it's reserved."""
     with pytest.raises(AttributeError) as exc_info:
-        flag.set_from_json = "x"  # type: ignore[method-assign,assignment]
+        flag.set_from_json = "x"  # type: ignore[assignment]
     assert "set_from_json" in str(exc_info.value)
