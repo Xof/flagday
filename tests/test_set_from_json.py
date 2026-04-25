@@ -7,8 +7,8 @@ from flagday import flag
 from flagday.exceptions import FlagdayInvalidJSONException
 from flagday.models import Flag
 
-
 # Happy paths ----------------------------------------------------------
+
 
 def test_single_object() -> None:
     flag.set_from_json('{"a": "1", "b": true}')
@@ -44,6 +44,7 @@ def test_bytearray_input_accepted() -> None:
 
 # All-or-nothing semantics --------------------------------------------
 
+
 def test_validation_failure_writes_nothing() -> None:
     """If any element in the input is invalid, NO writes are persisted.
 
@@ -60,6 +61,7 @@ def test_validation_failure_writes_nothing() -> None:
 
 
 # Error paths ----------------------------------------------------------
+
 
 def test_non_str_or_bytes_input_raises() -> None:
     with pytest.raises(FlagdayInvalidJSONException) as exc_info:

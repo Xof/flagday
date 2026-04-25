@@ -24,9 +24,7 @@ def test_template_picks_up_flag_via_context_processor() -> None:
     because context processors only fire under RequestContext."""
     request = RequestFactory().get("/")
     engine = Engine(context_processors=["flagday.context_processors.flag"])
-    template = engine.from_string(
-        "{% if flag.maintenance_mode %}DOWN{% else %}UP{% endif %}"
-    )
+    template = engine.from_string("{% if flag.maintenance_mode %}DOWN{% else %}UP{% endif %}")
 
     flag.maintenance_mode = True
     # Empty dict — `flag` MUST come from the context processor, not us.
