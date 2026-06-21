@@ -1,9 +1,12 @@
 """Tests for `flag.set_from_json(...)` covering happy paths,
 atomicity, and every error branch."""
 
+import json
+
 import pytest
 
 from flagday import flag
+from flagday.api import _MAX_NAME_LENGTH
 from flagday.exceptions import FlagdayInvalidJSONException
 from flagday.models import Flag
 
@@ -110,3 +113,17 @@ def test_nested_object_value_raises() -> None:
     with pytest.raises(FlagdayInvalidJSONException) as exc_info:
         flag.set_from_json('{"a": {"nested": "object"}}')
     assert "scalar" in str(exc_info.value).lower()
+
+
+def test_key_at_length_limit_is_accepted() -> None:
+    name = "k" * _MAX_NAME_LENGTH
+    flag.set_from_json(json.dumps({name: "1"}))
+    assert Flag.objects.get(name=name).value == "1"
+
+
+def test_key_over_length_limit_raises() -> None:
+    name = "k" * (_MAX_NAME_LENGTH + 1)
+    with pytest.raises(FlagdayInvalidJSONException) as exc_info:
+        flag.set_from_json(json.dumps({name: "1"}))
+    assert str(_MAX_NAME_LENGTH) in str(exc_info.value)
+    assert Flag.objects.filter(name=name).count() == 0
