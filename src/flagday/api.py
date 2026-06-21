@@ -1,7 +1,7 @@
 """Public API for flagday: the ``flag`` singleton.
 
 The class is stateless by design — every method does its own DB lookup
-(no caching in v0). Lazy model imports inside each method avoid
+(no caching in v1). Lazy model imports inside each method avoid
 ``AppRegistryNotReady`` errors when something imports ``flagday.api``
 before Django's app registry has finished initialising.
 
