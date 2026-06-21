@@ -3,6 +3,10 @@
 Working tracker for findings from the fresh-eyes code review and its follow-ups.
 Full point-in-time analysis: [docs/reviews/review-20260621-191201.md](docs/reviews/review-20260621-191201.md).
 
+Sources: a fresh-eyes correctness/design review (the link above) and a ponytail
+over-engineering audit (complexity lens — what to delete/shrink). Where both
+passes flagged the same thing it's a single entry, cross-referenced as such.
+
 Severity legend (from the review): **BUG** (wrong behavior) · **DESIGN**
 (architecture / contract) · **SMELL** (works, but invites trouble) · **NIT**
 (cosmetic). There are currently no open **BUG**s — the only correctness-class
@@ -24,6 +28,8 @@ item found was a docs/code mismatch, now resolved.
 | FD-10 | NIT | api | `FlagdayInvalidJSONException` carries no structured payload | Open |
 | FD-11 | NIT | docs | README claims Python 3.10–3.13 while `requires-python` has no upper bound | Open |
 | FD-12 | NIT | async | Blocking ORM read would stall an `async def` view | Open |
+| FD-13 | NIT | docs | Superseded one-shot release-prep planning docs (~1.8k lines) | Open |
+| FD-14 | NIT | tests | Speculative `contenttypes` + `auth` in test `INSTALLED_APPS` | Open |
 | R-01 | — | docs | "Reading flags" misdescribed reserved-name reads | **Resolved** (#1) |
 | R-02 | — | api | Flag-name length was unvalidated | **Resolved** (#1) |
 | R-03 | — | imports | All-method-local imports looked accidental | **Resolved** (#1, documented) |
@@ -54,9 +60,11 @@ item found was a docs/code mismatch, now resolved.
   design spec (§10) records "no admin customisation" as a *deliberate* v1
   decision, so the missing registration isn't the problem; the comment reads as
   a forgotten TODO instead of a decision.
-- **Direction:** Delete the file, or replace the docstring with the actual
-  decision ("Intentionally empty: `Flag` is not registered in the admin in v1;
-  manage flags via the API/shell").
+- **Direction:** Delete the file outright — Django silently skips a missing
+  `admin.py`, so it buys nothing — or, if kept, replace the docstring with the
+  actual decision ("Intentionally empty: `Flag` is not registered in the admin
+  in v1; manage flags via the API/shell"). The over-engineering audit favors
+  deletion (`delete`).
 
 ### FD-03 · DESIGN · Invalid `FLAGDAY_MISSING_FLAG_HANDLING` validated lazily
 - **Where:** `src/flagday/api.py` → `_FlagAccess.__getattr__`.
@@ -92,6 +100,8 @@ item found was a docs/code mismatch, now resolved.
   (`{"return_false": False, "return_empty": "", "return_none": None}`),
   special-case `"exception"`, and derive the error-message set from that dict
   plus `"exception"`.
+- **Also flagged by:** the over-engineering audit, as a `shrink` (same fix; nets
+  ~4 lines and removes the duplicated constant).
 
 ### FD-06 · SMELL · `typecheck` runs `mypy` only against newest Django
 - **Where:** `.github/workflows/ci.yml` → `typecheck` job.
@@ -117,6 +127,7 @@ item found was a docs/code mismatch, now resolved.
   has no test (none is constructible). Dead defensive code at a boundary that
   isn't one.
 - **Direction:** Drop it, or comment that it guards a future `object_pairs_hook`.
+- **Also flagged by:** the over-engineering audit, as a `delete`.
 
 ### FD-09 · NIT · `uv.lock` is an untracked, un-ignored stray
 - **Where:** repo root.
@@ -148,6 +159,27 @@ item found was a docs/code mismatch, now resolved.
   inside an `async def` view would block the event loop. Out of scope for v1
   (the README markets statelessness, not async).
 - **Direction:** A one-line docs note if async support is ever considered.
+
+### FD-13 · NIT · Superseded release-prep planning docs (~1.8k lines)
+- **Where:** `docs/superpowers/plans/2026-04-25-pypi-release-prep.md`,
+  `docs/superpowers/specs/2026-04-25-pypi-release-prep-design.md`.
+- **What / why:** 1,815 lines of one-shot release-prep planning — 6× the 288
+  lines of source. Their content is fully superseded by the shipped README and
+  CHANGELOG. Pure housekeeping, not complexity; the only reason to keep them is
+  provenance. (Surfaced by the over-engineering audit as the single biggest
+  deletable chunk in the tree.)
+- **Direction:** Delete if you don't want them as history; otherwise leave. No
+  code impact either way.
+
+### FD-14 · NIT · Speculative `contenttypes` + `auth` in test settings
+- **Where:** `tests/settings.py` → `INSTALLED_APPS`.
+- **What / why:** `INSTALLED_APPS` carries `django.contrib.contenttypes` and
+  `django.contrib.auth`, which flagday does not use — the settings docstring
+  itself admits they're there "if a future test grows." Classic YAGNI: their
+  migrations run on every test-DB setup for no current benefit. (Over-engineering
+  audit: `yagni`.)
+- **Direction:** Reduce to `["flagday"]`; add a contrib app back when a test
+  actually needs one.
 
 ---
 
