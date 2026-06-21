@@ -1,0 +1,36 @@
+name: Publish to PyPI
+
+# Trusted publishing (OIDC): no stored API token. The job mints a short-lived
+# OIDC identity token, exchanges it with PyPI for a short-lived upload
+# credential, and uploads with PEP 740 attestations on by default.
+#
+# The deliberate, irreversible release gate is a human publishing a GitHub
+# Release — that event, not a push, is what triggers this workflow.
+#
+# Requires a matching trusted publisher configured on PyPI (project "flagday",
+# owner "Xof", repo "flagday", workflow "release.yml", environment "pypi").
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/flagday
+    permissions:
+      id-token: write   # REQUIRED: lets the job request the OIDC token
+      contents: read    # for actions/checkout
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install build
+      - run: python -m build            # sdist + wheel into dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1   # uploads dist/*, no token
