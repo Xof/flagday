@@ -63,7 +63,7 @@ When the flag does not exist, the return value is governed by the
 | `"return_none"` | returns `None` |
 | `"exception"` | raises `FlagdayNoSuchFlagException` |
 
-Flag names beginning with `_`, and any name that collides with a method on the singleton (e.g. `set_from_json`), raise `AttributeError` *without* hitting the database — that's the "reserved names" rule.
+Reading a name that begins with `_` (or a dunder) raises `AttributeError` *without* hitting the database, so Python's own attribute probes never turn into flag queries. A name that is an actual method of the singleton (e.g. `set_from_json`) resolves to that method on read — so it can't be read as a flag either. The reserved-name rule that *rejects* such names raises on writes and on `set_from_json` keys; see [Reserved names](#reserved-names).
 
 ## Setting flags
 
@@ -92,6 +92,8 @@ flag._private = "x"           # AttributeError: '_private' is reserved...
 flag.set_from_json = "x"      # AttributeError: 'set_from_json' is reserved...
 ```
 
+Flag names are limited to **255 characters** (the model's `name` column); assigning a longer name raises `ValueError` before any write.
+
 ## Bulk loading from JSON
 
 `flag.set_from_json(blob)` accepts a JSON object or a list of objects, and upserts every key inside a single transaction (so a late failure rolls back earlier writes).
@@ -102,7 +104,7 @@ flag.set_from_json('{"feature_a": true, "feature_b": "experiment-2"}')
 flag.set_from_json('[{"feature_a": true}, {"feature_b": "experiment-2"}]')
 ```
 
-The blob must be `str`, `bytes`, or `bytearray`. Values must be JSON scalars (`string`, `number`, `bool`, `null`); nested objects and arrays raise `FlagdayInvalidJSONException`.
+The blob must be `str`, `bytes`, or `bytearray`. Values must be JSON scalars (`string`, `number`, `bool`, `null`); nested objects and arrays raise `FlagdayInvalidJSONException`. Keys longer than 255 characters raise `FlagdayInvalidJSONException` as well.
 
 ## Configuration
 

@@ -4,11 +4,23 @@ The class is stateless by design — every method does its own DB lookup
 (no caching in v0). Lazy model imports inside each method avoid
 ``AppRegistryNotReady`` errors when something imports ``flagday.api``
 before Django's app registry has finished initialising.
+
+Deliberate: *every* import here (stdlib and Django alike) is method-local,
+not just the registry-sensitive ``flagday.models`` one. Keeping them all
+local means ``import flagday`` pulls in no Django machinery until a flag is
+actually touched — the package stays import-light and bootstrap-safe. The
+cost is a per-call ``sys.modules`` lookup, which is negligible.
 """
 
 from typing import Any
 
 _VALID_MISSING_MODES = ("return_false", "return_empty", "return_none", "exception")
+
+# Mirrors ``Flag.name``'s ``max_length``. Held as a constant (rather than read
+# from the model field) so the write-path length check stays off ``_meta`` and
+# out of the model's typing; ``test_name_length_limit_matches_model`` pins the
+# two together so they cannot silently drift.
+_MAX_NAME_LENGTH = 255
 
 
 def _convert_for_storage(value: object) -> str | None:
@@ -65,6 +77,10 @@ class _FlagAccess:
     def __setattr__(self, name: str, value: object) -> None:
         if self._is_reserved(name):
             raise AttributeError(f"{name!r} is reserved and cannot be used as a flag name")
+        if len(name) > _MAX_NAME_LENGTH:
+            raise ValueError(
+                f"flag name of length {len(name)} exceeds the {_MAX_NAME_LENGTH}-character limit"
+            )
 
         from flagday.models import Flag
 
@@ -114,6 +130,11 @@ class _FlagAccess:
                 if self._is_reserved(key):
                     raise FlagdayInvalidJSONException(
                         f"object {obj_index}: key {key!r} is reserved"
+                    )
+                if len(key) > _MAX_NAME_LENGTH:
+                    raise FlagdayInvalidJSONException(
+                        f"object {obj_index}: key of length {len(key)} exceeds "
+                        f"the {_MAX_NAME_LENGTH}-character limit"
                     )
                 if not isinstance(raw_value, (str, bool, int, float)) and raw_value is not None:
                     raise FlagdayInvalidJSONException(

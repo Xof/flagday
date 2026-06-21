@@ -66,3 +66,16 @@ def test_dunder_name_short_circuits_without_db_query(
 ) -> None:
     with django_assert_num_queries(0), pytest.raises(AttributeError):
         flag.__nonexistent_dunder__  # noqa: B018
+
+
+def test_reading_method_name_returns_the_method_not_a_flag(
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
+    """A name that resolves to a real method on the singleton (here
+    `set_from_json`) returns that method on read: normal Python attribute
+    resolution wins, so `__getattr__` never fires and no DB query is issued.
+    The reserved-name *rejection* (AttributeError) applies to writes and to
+    `set_from_json` keys, not to reads — this test pins that contract so the
+    README's "Reading flags" description can't drift back out of sync."""
+    with django_assert_num_queries(0):
+        assert callable(flag.set_from_json)

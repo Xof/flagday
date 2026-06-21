@@ -4,6 +4,7 @@ and the reserved-name guard."""
 import pytest
 
 from flagday import flag
+from flagday.api import _MAX_NAME_LENGTH
 from flagday.models import Flag
 
 
@@ -69,3 +70,26 @@ def test_method_name_is_reserved() -> None:
     with pytest.raises(AttributeError) as exc_info:
         flag.set_from_json = "x"  # type: ignore[assignment]
     assert "set_from_json" in str(exc_info.value)
+
+
+def test_name_at_length_limit_is_accepted() -> None:
+    name = "a" * _MAX_NAME_LENGTH
+    setattr(flag, name, "ok")
+    assert Flag.objects.get(name=name).value == "ok"
+
+
+def test_name_over_length_limit_raises_value_error() -> None:
+    """A name longer than the model's `name` column raises before any write,
+    so behavior is consistent across backends rather than truncating (SQLite)
+    or erroring at the DB layer (PostgreSQL)."""
+    name = "a" * (_MAX_NAME_LENGTH + 1)
+    with pytest.raises(ValueError) as exc_info:
+        setattr(flag, name, "x")
+    assert str(_MAX_NAME_LENGTH) in str(exc_info.value)
+    assert Flag.objects.filter(name=name).count() == 0
+
+
+def test_name_length_limit_matches_model() -> None:
+    """The hardcoded `_MAX_NAME_LENGTH` must track `Flag.name`'s `max_length`;
+    if the column ever changes, this fails instead of letting the two drift."""
+    assert Flag._meta.get_field("name").max_length == _MAX_NAME_LENGTH
