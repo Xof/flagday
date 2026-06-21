@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writing. `flag.<name> = ...` raises `ValueError` and `flag.set_from_json(...)`
   raises `FlagdayInvalidJSONException` for an over-long name, instead of relying
   on backend-specific truncation (SQLite) or a DB-layer error (PostgreSQL).
+- An invalid `FLAGDAY_MISSING_FLAG_HANDLING` setting is now rejected at startup
+  (in `AppConfig.ready()`), not only when a missing flag is first read.
 
 ### Documentation
 - Corrected the README "Reading flags" section: on *read*, a name matching a

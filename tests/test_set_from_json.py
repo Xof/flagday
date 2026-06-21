@@ -2,6 +2,7 @@
 atomicity, and every error branch."""
 
 import json
+from typing import Any
 
 import pytest
 
@@ -127,3 +128,28 @@ def test_key_over_length_limit_raises() -> None:
         flag.set_from_json(json.dumps({name: "1"}))
     assert str(_MAX_NAME_LENGTH) in str(exc_info.value)
     assert Flag.objects.filter(name=name).count() == 0
+
+
+def test_late_db_failure_rolls_back_earlier_writes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercises the `transaction.atomic()` rollback that the validate-first
+    test above can't reach: validation passes, the first key is written, then
+    the *second* write fails — and the whole batch must roll back, leaving
+    nothing persisted. Patches `update_or_create` to fail on the second call."""
+    real_update_or_create = Flag.objects.update_or_create
+    calls = {"n": 0}
+
+    def failing_update_or_create(*args: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return real_update_or_create(*args, **kwargs)
+        raise RuntimeError("simulated DB failure on the second write")
+
+    monkeypatch.setattr(Flag.objects, "update_or_create", failing_update_or_create)
+
+    starting = Flag.objects.count()
+    with pytest.raises(RuntimeError):
+        flag.set_from_json('[{"first": "1"}, {"second": "2"}]')
+    assert Flag.objects.count() == starting
+    assert Flag.objects.filter(name="first").count() == 0

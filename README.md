@@ -51,7 +51,7 @@ flag.api_rate_limit = "100"
 
 ## Reading flags
 
-`flag.<name>` issues one DB lookup per call. There is no caching layer.
+`flag.<name>` issues one DB lookup per call. There is no caching layer. Reads are synchronous (a blocking ORM query); offload them to a worker thread (e.g. `asgiref.sync.sync_to_async`) if you need a flag inside an `async` view.
 
 When the flag does not exist, the return value is governed by the
 `FLAGDAY_MISSING_FLAG_HANDLING` setting:
@@ -173,7 +173,7 @@ Supported runtimes:
 - **Python:** 3.10, 3.11, 3.12, 3.13
 - **Django:** 4.2 LTS, 5.1, 5.2, 6.0
 
-The `Django>=4.2` dependency declaration has no upper bound — future Django releases are presumed compatible until proven otherwise.
+Both declarations are open-ended: `Django>=4.2` and `requires-python = ">=3.10"` have no upper bound. The versions listed above are the ones exercised in CI; newer Python and Django releases are presumed compatible until proven otherwise.
 
 ## Development
 

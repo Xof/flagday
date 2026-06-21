@@ -20,4 +20,10 @@ class FlagdayNoSuchFlagException(FlagdayException):
 
 class FlagdayInvalidJSONException(FlagdayException):
     """Raised by ``flag.set_from_json`` when the input is malformed,
-    of the wrong type, or contains values flagday cannot store."""
+    of the wrong type, or contains values flagday cannot store.
+
+    Intentionally message-only: unlike ``FlagdayNoSuchFlagException`` (which
+    exposes ``.flag_name``), this carries no structured payload. The message
+    already names the offending object index and key; a programmatic field
+    would be speculative until a caller actually needs to branch on it.
+    """
