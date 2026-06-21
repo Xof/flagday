@@ -6,6 +6,9 @@ from django.apps import AppConfig
 class FlagdayConfig(AppConfig):
     name = "flagday"
     verbose_name = "Feature flags"
+    # Set explicitly so flagday's migration uses BigAutoField regardless of the
+    # host project's DEFAULT_AUTO_FIELD — keeps the app self-contained and its
+    # already-generated migration consistent across projects.
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
