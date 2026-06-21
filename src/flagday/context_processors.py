@@ -4,6 +4,9 @@ from typing import Any
 
 from django.http import HttpRequest
 
+# Aliased to ``_flag`` because this module's public name ``flag`` is the context
+# processor function itself, registered by dotted path as
+# "flagday.context_processors.flag".
 from flagday.api import flag as _flag
 
 
@@ -30,4 +33,6 @@ def flag(request: HttpRequest) -> dict[str, Any]:
             <p>Under maintenance.</p>
         {% endif %}
     """
+    # `request` is unused but required by Django's context-processor signature;
+    # the singleton is stateless and request-independent, so we expose it as-is.
     return {"flag": _flag}

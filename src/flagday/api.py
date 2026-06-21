@@ -78,6 +78,9 @@ class _FlagAccess:
         try:
             return Flag.objects.get(name=name).value
         except Flag.DoesNotExist:
+            # A missing flag is an expected, configurable outcome — not an error.
+            # `from None` on the raises below suppresses the DoesNotExist chain so
+            # callers who opt into exception mode get a clean, single traceback.
             mode = getattr(settings, "FLAGDAY_MISSING_FLAG_HANDLING", "return_false")
             if mode in _MISSING_SENTINELS:
                 return _MISSING_SENTINELS[mode]
@@ -91,6 +94,9 @@ class _FlagAccess:
     def __setattr__(self, name: str, value: object) -> None:
         if self._is_reserved(name):
             raise AttributeError(f"{name!r} is reserved and cannot be used as a flag name")
+        # Enforce the column limit here, before the DB write, so the failure mode
+        # is identical on every backend (SQLite would silently truncate, while
+        # PostgreSQL would raise DataError) rather than leaking storage behavior.
         if len(name) > _MAX_NAME_LENGTH:
             raise ValueError(
                 f"flag name of length {len(name)} exceeds the {_MAX_NAME_LENGTH}-character limit"
@@ -134,6 +140,11 @@ class _FlagAccess:
                 f"expected JSON object or list of objects, got {type(parsed).__name__}"
             )
 
+        # Two-phase by design: validate the *entire* payload into `pairs` first,
+        # then write. Rejecting malformed input before any DB call means the
+        # common error case never half-writes (no reliance on rollback), leaving
+        # the atomic block below to guard only a genuine mid-write DB failure.
+        # The ordering is the invariant — validation must fully precede the writes.
         pairs: list[tuple[str, str | None]] = []
         for obj_index, obj in enumerate(objects):
             for key, raw_value in obj.items():
@@ -153,6 +164,8 @@ class _FlagAccess:
                     )
                 pairs.append((key, _convert_for_storage(raw_value)))
 
+        # One transaction so a real DB failure on the Nth write rolls back writes
+        # 1..N-1 (exercised by test_late_db_failure_rolls_back_earlier_writes).
         with transaction.atomic():
             for key, converted in pairs:
                 Flag.objects.update_or_create(name=key, defaults={"value": converted})
