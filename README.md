@@ -189,6 +189,8 @@ ruff format --check .   # format check
 mypy src tests          # type-check
 ```
 
+For contributors: [ARCHITECTURE.md](ARCHITECTURE.md) is the component map, invariants, and landmines (the fast cold-start reference); [THEORY.md](THEORY.md) is the design rationale — why flagday is stateless, the NULL/empty-string distinction, and the reserved-name machinery.
+
 ## License
 
 MIT — see [LICENSE](https://github.com/Xof/flagday/blob/main/LICENSE).
