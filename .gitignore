@@ -9,6 +9,10 @@ dist/
 *.egg-info/
 *.egg
 
+# uv lockfile — builds use hatchling and CI installs with pip, so this is a
+# local stray rather than a committed lock.
+uv.lock
+
 # Test / type-check / lint caches
 .pytest_cache/
 .mypy_cache/

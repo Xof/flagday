@@ -14,7 +14,16 @@ cost is a per-call ``sys.modules`` lookup, which is negligible.
 
 from typing import Any
 
-_VALID_MISSING_MODES = ("return_false", "return_empty", "return_none", "exception")
+# Missing-flag read sentinels, keyed by FLAGDAY_MISSING_FLAG_HANDLING mode.
+# "exception" is handled separately (it raises rather than returning a value),
+# so the full set of valid modes is *derived* from these keys plus "exception" —
+# one source of truth, no second list to keep in sync.
+_MISSING_SENTINELS: dict[str, bool | str | None] = {
+    "return_false": False,
+    "return_empty": "",
+    "return_none": None,
+}
+_VALID_MISSING_MODES = (*_MISSING_SENTINELS, "exception")
 
 # Mirrors ``Flag.name``'s ``max_length``. Held as a constant (rather than read
 # from the model field) so the write-path length check stays off ``_meta`` and
@@ -39,7 +48,16 @@ def _convert_for_storage(value: object) -> str | None:
 
 
 class _FlagAccess:
-    """Backs the module-level ``flag`` singleton. Stateless by design."""
+    """Backs the module-level ``flag`` singleton. Stateless by design.
+
+    Forward-compat invariant: every public method name on this class is
+    permanently reserved as a flag name — reads resolve to the method, and
+    writes / ``set_from_json`` keys are rejected. Adding a public method
+    therefore *retroactively* shadows any existing flag of that name, so treat
+    it as a breaking change. If the method surface ever needs to grow, namespace
+    it off the flag space (e.g. a ``flag.bulk`` sub-object) rather than adding a
+    bare method here.
+    """
 
     def _is_reserved(self, name: str) -> bool:
         # Underscore-prefixed (catches dunders too) or an actual attribute
@@ -61,12 +79,8 @@ class _FlagAccess:
             return Flag.objects.get(name=name).value
         except Flag.DoesNotExist:
             mode = getattr(settings, "FLAGDAY_MISSING_FLAG_HANDLING", "return_false")
-            if mode == "return_false":
-                return False
-            if mode == "return_empty":
-                return ""
-            if mode == "return_none":
-                return None
+            if mode in _MISSING_SENTINELS:
+                return _MISSING_SENTINELS[mode]
             if mode == "exception":
                 raise FlagdayNoSuchFlagException(name) from None
             raise ImproperlyConfigured(
@@ -120,13 +134,9 @@ class _FlagAccess:
                 f"expected JSON object or list of objects, got {type(parsed).__name__}"
             )
 
-        pairs: list[tuple[str, object]] = []
+        pairs: list[tuple[str, str | None]] = []
         for obj_index, obj in enumerate(objects):
             for key, raw_value in obj.items():
-                if not isinstance(key, str):
-                    raise FlagdayInvalidJSONException(
-                        f"object {obj_index}: key {key!r} is not a string"
-                    )
                 if self._is_reserved(key):
                     raise FlagdayInvalidJSONException(
                         f"object {obj_index}: key {key!r} is reserved"

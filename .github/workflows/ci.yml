@@ -24,14 +24,25 @@ jobs:
 
   typecheck:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Type-check against the floor and ceiling Django so version-specific
+        # django-stubs differences can't slip through. Django 4.2 only supports
+        # Python <= 3.12, hence the paired versions.
+        include:
+          - { python: "3.12", django: "4.2" }
+          - { python: "3.13", django: "6.0" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev]" "Django~=${DJANGO_VERSION}.0"
+        env:
+          DJANGO_VERSION: ${{ matrix.django }}
       - run: mypy src tests
 
   test:
@@ -54,3 +65,18 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[test]" "Django~=${{ matrix.django }}.0"
       - run: pytest -v
+
+  audit:
+    runs-on: ubuntu-latest
+    # Report-only: a newly-published advisory against a dependency shouldn't
+    # block unrelated PRs. Gates nothing; surfaces known CVEs in the install set.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e "." pip-audit
+      - run: pip-audit
